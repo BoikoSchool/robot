@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Робот-шукач — самостійна з циклів</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link id="fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Caveat:wght@600&display=swap">
+<style>
+
+:root{
+  --paper:#F1F4F2; --grid:#D7E2EC; --sheet:#FFFFFF;
+  --ink:#1B2A6B; --ink-2:#3A4783; --ink-muted:#626C96; --ink-deep:#121D52;
+  --margin:#E2574C; --marker:#FFE45C; --leaf:#2E8B57;
+  --code-bg:#F3F6FC; --code-line:#DCE3F2;
+  --f-head:"Unbounded", "Arial Black", sans-serif;
+  --f-body:"Golos Text", system-ui, sans-serif;
+  --f-code:"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --f-hand:"Caveat", "Segoe Print", cursive;
+  --cell:22px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:17px/1.55 var(--f-body);font-kerning:normal;color:var(--ink);background:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:var(--cell) var(--cell);}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+pre,code,textarea,.mono,.codelines button,.chip span,.strips .t,.line-input,table.trace input,.run-out,.editor .out{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+code{font-family:var(--f-code);font-size:.88em;background:var(--code-bg);border:1px solid var(--code-line);border-radius:5px;padding:0 5px;white-space:nowrap}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- Кнопки й поля ---------- */
+.btn{border:2px solid var(--ink);background:var(--ink);color:#fff;border-radius:12px;padding:11px 22px;font-weight:600;letter-spacing:.01em}
+.btn:hover{background:var(--ink-deep)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.line{background:transparent;color:var(--ink)}
+.btn.line:hover{background:#E8ECF7}
+.btn.sm{padding:6px 14px;font-size:15px;border-radius:10px}
+.field{width:100%;border:0;border-bottom:2px solid var(--ink);background:transparent;padding:6px 2px;font-size:20px;font-weight:500}
+.field:focus{outline:none;border-bottom-color:var(--margin)}
+.box{width:100%;border:2px solid var(--code-line);border-radius:12px;background:#fff;padding:10px 12px}
+.box:focus{outline:none;border-color:var(--ink)}
+.msg{border-left:4px solid var(--ink);background:#E8ECF7;padding:10px 14px;border-radius:0 10px 10px 0;margin:14px 0;font-size:15px}
+.msg.bad{border-color:var(--margin);background:#FCE9E7;color:#7A1F17}
+.msg.good{border-color:var(--leaf);background:#E3F2E9;color:#174B2E}
+
+/* ---------- Обкладинка (старт) ---------- */
+.cover-wrap{min-height:100vh;display:grid;place-items:center;padding:32px 16px}
+.cover{width:min(560px,100%);background:var(--ink);color:#fff;border-radius:8px 22px 22px 8px;padding:40px 36px 34px;position:relative;
+  box-shadow:-10px 0 0 0 var(--ink-deep) inset, 0 24px 50px -24px rgba(27,42,107,.55)}
+.cover h1{font-family:var(--f-head);font-weight:700;font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0 0 6px;letter-spacing:-.01em}
+.cover .sub{color:#C9D1F2;margin:0 0 26px;max-width:34ch}
+.label{background:#fff;color:var(--ink);border-radius:14px;padding:22px 24px 24px;position:relative}
+.label::before{content:"";position:absolute;inset:7px;border:1.5px solid var(--ink);border-radius:10px;pointer-events:none;opacity:.35}
+.label .title{font-family:var(--f-head);font-weight:500;font-size:15px;text-align:center;margin-bottom:10px}
+.label .row{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:end;margin-top:12px}
+.label .row span{font-size:15px;color:var(--ink-muted);padding-bottom:9px}
+.cover .rules{color:#C9D1F2;font-size:15px;margin:22px 0 22px}
+.cover .rules b{color:#fff}
+.cover .btn{background:var(--marker);border-color:var(--marker);color:var(--ink);font-size:18px;width:100%;padding:14px}
+.cover .btn:hover{background:#FFEA80}
+.cover .msg{background:rgba(255,255,255,.1);color:#fff;border-color:var(--marker)}
+.cover .msg.bad{background:rgba(226,87,76,.18);border-color:var(--margin);color:#fff}
+
+/* ---------- Робота: обкладинка-панель + сторінка ---------- */
+.work{display:grid;grid-template-columns:290px minmax(0,1fr);min-height:100vh}
+.rail{background:var(--ink);color:#fff;padding:26px 22px;position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;gap:18px}
+.rail .who{font-weight:600;font-size:17px;line-height:1.3}
+.rail .cls{color:#C9D1F2;font-size:15px}
+.rail .var{display:flex;align-items:baseline;gap:10px}
+.rail .var b{font-family:var(--f-head);font-size:54px;line-height:1;color:var(--marker)}
+.rail .var span{color:#C9D1F2;font-size:15px}
+.clock{font-family:var(--f-head);font-weight:500;font-size:30px;letter-spacing:.02em}
+.clock.low{color:#FF9A90}
+.clock small{display:block;font-family:var(--f-body);font-size:14px;color:#C9D1F2;letter-spacing:0;font-weight:400}
+.toc{list-style:none;margin:4px 0 0;padding:0;border-top:1px solid rgba(255,255,255,.18)}
+.toc button{width:100%;display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;text-align:left;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.18);color:#DDE3FA;padding:10px 4px;font-size:15px}
+.toc button:hover{background:rgba(255,255,255,.06)}
+.toc button[aria-current="true"]{color:#fff;font-weight:600}
+.toc button[aria-current="true"] .n{background:var(--marker);color:var(--ink)}
+.toc .n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1.5px solid rgba(255,255,255,.5);font-size:13px;font-weight:600}
+.toc .ok{color:var(--marker);font-size:18px;visibility:hidden}
+.toc .done .ok{visibility:visible}
+.rail .py{font-size:13px;color:#C9D1F2;margin-top:auto}
+.rail .submit{background:var(--marker);border-color:var(--marker);color:var(--ink);width:100%}
+.rail .submit:hover{background:#FFEA80}
+
+.page-wrap{padding:28px clamp(12px,3vw,40px) 60px}
+.page{max-width:860px;margin:0 auto;background:var(--sheet);border-radius:6px;position:relative;
+  padding:34px 34px 30px 92px;min-height:70vh;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:var(--cell) var(--cell);background-color:#fff;
+  box-shadow:0 1px 0 #C6D2DE,0 18px 40px -30px rgba(27,42,107,.45)}
+.page::before{content:"";position:absolute;top:0;bottom:0;left:66px;width:2px;background:var(--margin);opacity:.8}
+.page .margin{position:absolute;left:0;width:62px;top:34px;text-align:center;font-family:var(--f-hand);color:var(--margin);font-size:22px;line-height:1.1}
+.page .margin big{display:block;font-size:40px}
+.page .margin small{display:block;font-size:16px;line-height:1;margin-top:4px}
+.page h2{font-family:var(--f-head);font-weight:700;font-size:clamp(22px,3.2vw,30px);line-height:1.15;margin:0 0 10px;letter-spacing:-.01em}
+.page h3{font-size:17px;font-weight:600;margin:22px 0 8px}
+.page p{margin:8px 0;max-width:70ch}
+.page .lead{color:var(--ink-2)}
+.page ul{margin:8px 0;padding-left:22px;max-width:70ch}
+.hint{color:var(--ink-muted);font-size:15px}
+pre.code{font-family:var(--f-code);font-size:14.5px;line-height:1.6;background:var(--code-bg);border:1px solid var(--code-line);border-left:4px solid var(--ink);
+  border-radius:4px 12px 12px 4px;padding:12px 16px;margin:12px 0;overflow:auto;white-space:pre;tab-size:4;color:var(--ink-deep)}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.pair h4{margin:6px 0 0;font-size:15px}
+
+/* таблиця трасування */
+table.trace{border-collapse:collapse;margin:10px 0;background:#fff}
+table.trace th,table.trace td{border:1.5px solid var(--ink);padding:6px 10px;text-align:center}
+table.trace th{font-weight:600;font-size:15px;background:#E8ECF7}
+table.trace td:first-child{font-family:var(--f-hand);font-size:24px;color:var(--margin);width:56px}
+table.trace input{width:84px;border:0;border-bottom:2px dashed var(--ink-muted);background:transparent;text-align:center;font-family:var(--f-code);font-size:16px;padding:4px}
+table.trace input:focus{outline:none;border-bottom:2px solid var(--ink)}
+.line-input{width:100%;max-width:520px;border:0;border-bottom:2px solid var(--ink);background:transparent;font-family:var(--f-code);font-size:17px;padding:6px 2px}
+.line-input:focus{outline:none;border-bottom-color:var(--margin)}
+.num-input{width:90px;border:0;border-bottom:2px solid var(--ink);background:transparent;font-family:var(--f-head);font-size:22px;text-align:center;padding:4px}
+.num-input:focus{outline:none;border-bottom-color:var(--margin)}
+label.q{display:block;font-weight:600;margin:20px 0 8px}
+
+/* варіанти відповіді: маркер */
+.choice{display:flex;gap:12px;align-items:flex-start;padding:8px 10px;margin:4px 0;border-radius:6px;cursor:pointer;max-width:70ch}
+.choice input{appearance:none;width:20px;height:20px;border:2px solid var(--ink);border-radius:50%;margin:3px 0 0;flex:none;background:#fff}
+.choice input:checked{background:radial-gradient(circle,var(--ink) 45%,#fff 50%)}
+.choice:hover{background:#F3F5FB}
+.choice.on{background:linear-gradient(100deg,transparent 0 2px,var(--marker) 2px calc(100% - 6px),transparent calc(100% - 6px)),none;background-color:transparent}
+.choice .mono{font-family:var(--f-code)}
+
+/* редактор */
+.editor{border-radius:12px;overflow:hidden;border:2px solid var(--ink);background:var(--ink)}
+.editor .top{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;color:#C9D1F2;font-size:14px}
+.editor .top .btn{margin-left:auto;background:var(--marker);border-color:var(--marker);color:var(--ink)}
+.editor textarea{display:block;width:100%;min-height:270px;resize:vertical;border:0;margin:0;background:#20307A;color:#F1F4FF;
+  font-family:var(--f-code);font-size:14.5px;line-height:1.6;padding:14px 16px;tab-size:4;white-space:pre;overflow:auto;caret-color:var(--marker)}
+.editor textarea:focus{outline:none}
+.editor .out{background:#101A4A;color:#DDE6FF;font-family:var(--f-code);font-size:14px;padding:10px 16px;min-height:44px;white-space:pre-wrap;border-top:1px solid #2C3C8A}
+.editor .out.err{color:#FFB4AC}
+.editor .out:empty::before{content:"Натисни «Запустити», і тут з’явиться вивід програми";color:#7E8BC4;font-family:var(--f-body)}
+
+/* збери програму */
+.strips{list-style:none;padding:0;margin:12px 0;max-width:760px}
+.strips li{display:flex;align-items:center;gap:4px;background:#fff;border:1.5px solid var(--ink);border-radius:8px;margin:5px 0;padding:3px 4px}
+.strips li.cut{border-style:dashed;opacity:.5}
+.strips li.cut .t{text-decoration:line-through}
+.strips .t{flex:1;font-family:var(--f-code);font-size:14.5px;white-space:pre;overflow:auto;padding:4px 6px}
+.strips button{background:#F3F5FB;border:0;border-radius:6px;min-width:32px;height:30px;font-size:15px;color:var(--ink)}
+.strips button:hover{background:#E1E7F7}
+.strips button.cutb{padding:0 10px;font-size:14px}
+.run-out{font-family:var(--f-code);font-size:14px;background:#101A4A;color:#DDE6FF;border-radius:10px;padding:10px 16px;min-height:44px;white-space:pre-wrap;margin-top:8px}
+.run-out.err{color:#FFB4AC}
+.run-out:empty::before{content:"Тут з’явиться вивід зібраної програми";color:#7E8BC4;font-family:var(--f-body)}
+
+.pager{display:flex;justify-content:space-between;gap:10px;max-width:860px;margin:18px auto 0}
+.mobile-top{display:none}
+
+/* кінець */
+.finish{min-height:100vh;display:grid;place-items:center;padding:24px}
+.finish .page{min-height:auto;max-width:560px;width:100%;text-align:left}
+.stamp{display:inline-block;font-family:var(--f-head);font-weight:700;color:var(--margin);border:3px solid var(--margin);border-radius:10px;padding:6px 16px;transform:rotate(-4deg);font-size:24px;margin-bottom:12px}
+.stamp.in{animation:stamp .5s cubic-bezier(.2,.9,.3,1.3) both}
+@keyframes stamp{from{transform:rotate(-4deg) scale(1.8);opacity:0}to{transform:rotate(-4deg) scale(1);opacity:1}}
+.score{font-family:var(--f-head);font-size:48px;margin:6px 0}
+
+/* мобільні та планшети */
+@media (max-width:900px){
+  .work{grid-template-columns:minmax(0,1fr)}
+  .rail .head > div:first-child{flex:1 1 100%}
+  .rail{position:static;height:auto;padding:14px 16px;gap:10px}
+  .rail .var b{font-size:34px}
+  .rail .toc{display:flex;gap:6px;overflow-x:auto;border:0;padding-bottom:4px}
+  .rail .toc li{flex:none}
+  .rail .toc button{grid-template-columns:auto auto;border:1.5px solid rgba(255,255,255,.3);border-radius:999px;padding:4px 12px 4px 4px;white-space:nowrap}
+  .rail .toc .ok{display:none}
+  .rail .head{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .rail .clock{font-size:24px;margin-left:auto}
+  .rail .py{margin:0}
+  .page{padding:26px 18px 24px 58px}
+  .page::before{left:44px}
+  .page .margin{width:42px;font-size:18px}
+  .page .margin big{font-size:30px}
+  .pair{grid-template-columns:minmax(0,1fr)}
+  .rail .toc{max-width:100%}
+  .page-wrap{padding-left:10px;padding-right:10px}
+}
+/* ---------- 8 клас: додаткове ---------- */
+select.field{appearance:none;cursor:pointer;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%231B2A6B' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 4px center}
+.calls{display:grid;gap:14px;margin:14px 0}
+.call{border:1.5px solid var(--code-line);border-radius:12px;padding:10px 14px;background:#fff}
+.call .q{font-family:var(--f-code);font-size:16px;font-weight:600;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip span{display:inline-block;min-width:64px;text-align:center;font-family:var(--f-code);font-size:16px;border:2px solid var(--ink);border-radius:10px;padding:5px 12px;cursor:pointer;background:#fff}
+.chip input:checked + span{background:var(--marker)}
+.chip input:focus-visible + span{outline:3px solid var(--ink);outline-offset:2px}
+.codelines{list-style:none;margin:12px 0;overflow:auto;padding:8px 0;background:var(--code-bg);border:1px solid var(--code-line);border-left:4px solid var(--ink);border-radius:4px 12px 12px 4px;counter-reset:ln}
+.codelines li{counter-increment:ln}
+.codelines button{display:flex;width:100%;border:0;background:none;text-align:left;font-family:var(--f-code);font-size:14.5px;line-height:1.7;color:var(--ink-deep);padding:0 14px 0 0;white-space:pre}
+.codelines button::before{content:counter(ln);width:42px;flex:none;text-align:right;padding-right:14px;color:var(--ink-muted)}
+.codelines button:hover{background:#E8ECF7}
+.codelines button[aria-pressed="true"]{background:#FCE9E7;box-shadow:inset 4px 0 0 var(--margin)}
+.codelines li.empty button{pointer-events:none}
+.vs{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;align-items:baseline;margin:10px 0}
+.vs span{color:var(--ink-muted);font-size:15px}
+.vs code{font-size:15px;white-space:pre-wrap}
+pre.code input.blank{width:2.4em;border:0;border-bottom:2px solid var(--margin);background:#FFF8D6;font:inherit;text-align:center;padding:0;margin:0 1px;color:var(--ink-deep)}
+pre.code input.blank:focus{outline:none;background:var(--marker)}
+.pairs{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
+.pairs span{font-family:var(--f-code);border:1.5px solid var(--ink);border-radius:8px;padding:2px 10px;background:#fff}
+.hintbox{margin-top:30px;border-top:1.5px dashed var(--code-line);padding-top:14px}
+.hintbox .tip{background:#FFF8D6;border-left:4px solid var(--marker);border-radius:0 10px 10px 0;padding:10px 14px;font-size:15px;max-width:70ch}
+.hintbox .ask{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:15px;color:var(--ink-muted)}
+.strips.fixed li{padding-left:6px}
+.sample{opacity:.9}
+
+/* ---------- 6 клас: робот ---------- */
+:root{--gem:#7B4FD6;--gem-2:#B79CF2;--cmd:#2457C5;--loop:#1F8A4C;--field:#F7F9FD}
+.rail .var{display:none}
+.toc .memo .n{border-style:dashed}
+.board{display:inline-block;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:6px;margin:10px 0;max-width:100%;overflow:auto}
+.board svg{display:block;max-width:100%;height:auto}
+.board .cell{fill:var(--field);stroke:#C9D3E6;stroke-width:1.5}
+.board .cell.pick{cursor:pointer}
+.board .cell.pick:hover{fill:#FFF3B0}
+.board .cell.sel{fill:var(--marker)}
+.board .gem{fill:var(--gem);stroke:#4B2A9A;stroke-width:1.5}
+.board .gem.gone{opacity:.12}
+.board .bot circle{fill:var(--ink);stroke:#fff;stroke-width:2}
+.board .bot path{fill:var(--marker)}
+.board .bot.ghost{opacity:.35}
+.board .bot.err circle{fill:var(--margin)}
+.board .bot{transition:transform .28s ease}
+.boards{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.prog{list-style:none;margin:12px 0;padding:8px 0;background:var(--code-bg);border:1px solid var(--code-line);border-left:4px solid var(--ink);border-radius:4px 12px 12px 4px;counter-reset:ln;min-width:260px;max-width:100%;display:inline-block}
+.prog li{counter-increment:ln;display:flex;align-items:center;font-size:16px;line-height:1.75;padding-right:14px;white-space:nowrap}
+.prog li::before{content:counter(ln);width:38px;flex:none;text-align:right;padding-right:14px;color:var(--ink-muted);font-family:var(--f-code);font-size:13px}
+.prog .ind{display:inline-block;width:28px;border-left:2px solid #C5D0E8;align-self:stretch;margin-left:6px}
+.prog .cmd{color:var(--cmd);font-weight:600}
+.prog .loop{color:var(--loop);font-weight:700}
+.prog .blank.filled{color:var(--loop);border-bottom-color:var(--loop)}
+.prog .blank{display:inline-block;min-width:150px;border-bottom:2px dashed var(--margin);color:var(--margin);text-align:center;font-weight:600}
+.prog li.now{background:#FFF3B0}
+.prog li.bad{background:#FCE9E7}
+.prog.pickable li{cursor:pointer}
+.prog.pickable li:hover{background:#E8ECF7}
+.prog.pickable li[aria-pressed="true"]{background:#FCE9E7;box-shadow:inset 4px 0 0 var(--margin)}
+.dirs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.dirs label span{display:inline-flex;align-items:center;gap:6px;min-width:110px;justify-content:center}
+.dirs b{font-size:20px;line-height:1}
+.tf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;max-width:560px;margin:12px 0}
+.tf .st{font-weight:600}
+.strips .t .cmd{color:var(--cmd);font-weight:600;font-family:var(--f-body)}
+.strips .t .loop{color:var(--loop);font-weight:700;font-family:var(--f-body)}
+.strips .t{font-family:var(--f-body);font-size:16px}
+.strips .gap{display:inline-block;width:30px}
+.palette{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.palette button{border:2px solid var(--cmd);background:#fff;color:var(--cmd);border-radius:10px;padding:6px 12px;font-weight:600}
+.palette button.lp{border-color:var(--loop);color:var(--loop)}
+.palette button:hover{background:#EEF3FF}
+.palette button:disabled{opacity:.4;cursor:default}
+.edl{list-style:none;padding:0;margin:10px 0;max-width:640px;counter-reset:ln}
+.edl li{counter-increment:ln;display:flex;align-items:center;gap:4px;background:#fff;border:1.5px solid var(--ink);border-radius:8px;margin:5px 0;padding:3px 4px}
+.edl li::before{content:counter(ln);width:22px;text-align:right;color:var(--ink-muted);font-size:13px;margin-right:4px}
+.edl li.now{background:#FFF3B0}
+.edl li.bad{background:#FCE9E7;border-color:var(--margin)}
+.edl .t{flex:1;font-size:16px;white-space:nowrap;overflow:auto}
+.edl .t .cmd{color:var(--cmd);font-weight:600}
+.edl .t .loop{color:var(--loop);font-weight:700}
+.edl select{font:inherit;font-size:15px;border:1.5px solid var(--loop);border-radius:6px;padding:1px 4px;color:var(--loop);background:#fff;font-weight:600}
+.edl button{background:#F3F5FB;border:0;border-radius:6px;min-width:30px;height:30px;font-size:15px;color:var(--ink)}
+.edl button:hover{background:#E1E7F7}
+.edl .empty{color:var(--ink-muted);font-size:15px;padding:10px 4px}
+.runbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.runbar .left{color:var(--ink-muted);font-size:15px}
+.memo-table{border-collapse:collapse;margin:10px 0;max-width:680px}
+.memo-table td{border-bottom:1px solid var(--code-line);padding:7px 10px;vertical-align:top}
+.memo-table td:first-child{white-space:nowrap;font-weight:600}
+.memo-table .cmd{color:var(--cmd)} .memo-table .loop{color:var(--loop)}
+@media (min-width:901px){
+  .rail .toc{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  .rail .toc button{padding:7px 4px;font-size:14.5px}
+  .rail .head .clock{font-size:30px}
+}
+@media (max-width:900px){ .toc .sep{align-self:center;padding:0 2px 0 8px} }
+.toc{position:relative}
+.toc .sep{font-size:12px;text-transform:uppercase;letter-spacing:.06em;opacity:.7;padding:14px 4px 4px;border:0}
+.extra-note{background:#EEF7F0;border:1.5px solid var(--loop);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:15px}
+.nums{display:grid;grid-template-columns:auto auto;gap:8px 12px;align-items:center;justify-content:start;margin:10px 0}
+.nums .cmd{color:var(--cmd);font-weight:600}
+.ask-wrap{position:fixed;inset:0;background:rgba(20,30,60,.45);display:grid;place-items:center;z-index:100;padding:16px}
+.ask-box{background:#fff;border:2px solid var(--ink);border-radius:14px;padding:18px 20px;max-width:440px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.ask-box p{margin:0 0 14px;font-size:17px}
+.ask-btns{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.reslist{list-style:none;padding:0;margin:6px 0 14px;max-width:520px}
+.reslist .res{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;padding:7px 10px;border-radius:8px;margin:3px 0;font-size:15px}
+.reslist .ic{font-weight:700;font-size:17px;text-align:center}
+.reslist .lb{font-size:14px;font-weight:600}
+.reslist .ok{background:#E7F5EC} .reslist .ok .ic,.reslist .ok .lb{color:#1F7A44}
+.reslist .part{background:#FFF6D6} .reslist .part .ic,.reslist .part .lb{color:#8A6A00}
+.reslist .no{background:#FCE9E7} .reslist .no .ic,.reslist .no .lb{color:#B23A2E}
+.reslist .skip{background:#F1F3F8} .reslist .skip .ic,.reslist .skip .lb{color:#6B7389}
+.qblock{border:1.5px solid var(--code-line);border-radius:12px;padding:12px 16px;margin:16px 0;background:#fff}
+.qblock h3{margin-top:4px}
+.star{color:var(--margin)}
+@media (max-width:900px){ .prog{min-width:0} }
+@media (max-width:600px){
+  .strips .t{white-space:normal;font-size:15px;line-height:1.3}
+  .edl li{flex-wrap:wrap}
+  .edl .t{flex:1 1 calc(100% - 34px);padding:2px 0 4px}
+  .edl li button:first-of-type{margin-left:26px}
+  .palette{gap:6px} .palette button{padding:5px 9px;font-size:14px}
+  .prog li{font-size:15px}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= Обкладинка ================= -->
+<main id="scr-start" class="cover-wrap">
+  <div class="cover">
+    <h1>Робот-шукач</h1>
+    <p class="sub">Самостійна робота з циклів.</p>
+    <div class="label">
+      <div class="title">Зошит для самостійних робіт</div>
+      <div class="row"><span>учня (учениці)</span><input id="in-name" class="field" autocomplete="off" aria-label="Ім’я та прізвище" placeholder="ім’я та прізвище"></div>
+      <div class="row"><span>класу</span><span id="cls-slot"></span></div>
+    </div>
+    <p class="rules">На роботу <b id="dur-txt">40 хвилин</b>. Спершу 9 основних завдань про робота, який збирає кристали. Хто встигне, далі робить додаткові. Не встигнеш їх — нічого страшного. Команди такі самі, як у курсі, тільки українською: на початку є пам’ятка. Якщо застрягнеш, у завданні є підказка. Відповіді зберігаються самі. Виходи зі сторінки бачить учитель.</p>
+    <div id="start-msg" class="msg hidden"></div>
+    <button id="btn-start" class="btn">Почати роботу</button>
+  </div>
+</main>
+
+<!-- ================= Робота ================= -->
+<div id="scr-work" class="work hidden">
+  <aside class="rail">
+    <div class="head">
+      <div><div class="who" id="who"></div><div class="cls" id="who-cls"></div></div>
+      <div class="var"><b id="var-n"></b><span>варіант</span></div>
+      <div class="clock" id="clock" aria-live="off">40:00<small>залишилось</small></div>
+    </div>
+    <ul class="toc" id="toc"></ul>
+    <div class="py" id="py-status">Завдання з <span class="star">★</span> — складніше.</div>
+    <button class="btn submit" id="btn-submit">Здати роботу</button>
+  </aside>
+  <div class="page-wrap">
+    <article class="page" id="page"></article>
+    <div class="pager">
+      <button class="btn line" id="btn-prev">Назад</button>
+      <button class="btn line" id="btn-next">Далі</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= Здано ================= -->
+<main id="scr-done" class="finish hidden">
+  <article class="page">
+    <div class="stamp" id="stamp">Здано</div>
+    <h2 id="done-title">Роботу перевіряє вчитель</h2>
+    <div id="done-msg" class="msg">Надсилаю роботу…</div>
+    <div id="done-list"></div>
+    <p class="hint">Пояснення, яке ти написав своїми словами, учитель прочитає окремо.</p>
+  </article>
+</main>
+
+<script src="config.js"></script>
+<script>
+/* Робот на клітчастому полі. Один і той самий код працює на сторінці учня і на сервері (Apps Script),
+   тому перевірка на сервері завжди збігається з тим, що учень бачить на екрані. */
+var ROBOT = (function () {
+  // напрямки: 0 — праворуч (схід), 1 — вниз, 2 — ліворуч, 3 — вгору
+  var D = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  var DIR_NAMES = ["праворуч", "вниз", "ліворуч", "вгору"];
+  var CMD = { F: "крок уперед", L: "поворот ліворуч", R: "поворот праворуч", C: "взяти кристал" };
+  var COND = {
+    gems: "є кристали", nogems: "немає кристалів",
+    at: "на кристалі", notat: "не на кристалі",
+    gemahead: "попереду кристал", nogemahead: "попереду немає кристала",
+    tile: "попереду клітинка", wall: "попереду стіна",
+  };
+
+  function times(n) {
+    n = Math.abs(n) % 100;
+    if (n >= 11 && n <= 14) return "разів";
+    var d = n % 10;
+    return d === 1 ? "раз" : d >= 2 && d <= 4 ? "рази" : "разів";
+  }
+  function lineText(l) {
+    if (l.t === "rep") return "повторити " + l.n + " " + times(l.n) + ":";
+    if (l.t === "while") return "поки " + (COND[l.cond] || "___") + ":";
+    return CMD[l.t] || "?";
+  }
+  function isLoop(t) { return t === "rep" || t === "while"; }
+
+  /** Плоскі рядки {t, n, cond, ind} → дерево команд. Відступ показує, що всередині циклу. */
+  function parse(lines) {
+    var root = [], stack = [{ ind: -1, body: root }], prevHeader = false, prevInd = -1;
+    if (!lines || !lines.length) return { error: "Програма порожня", line: 0 };
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i] || {}, ind = Number(l.ind) || 0;
+      if (!CMD[l.t] && !isLoop(l.t)) return { error: "Невідома команда", line: i };
+      if (l.t === "rep" && !(Number(l.n) >= 1 && Number(l.n) <= 20)) return { error: "У циклі «повторити» не вказано, скільки разів", line: i };
+      if (l.t === "while" && !COND[l.cond]) return { error: "У циклі «поки» не вибрано умову", line: i };
+      if (prevHeader && ind !== prevInd + 1) return { error: "Рядок після циклу має бути зсунутий усередину цього циклу", line: i };
+      if (!prevHeader && ind > prevInd && i > 0) return { error: "Зайвий відступ: усередину зсувають лише рядки, що йдуть після циклу", line: i };
+      if (i === 0 && ind !== 0) return { error: "Перший рядок має бути без відступу", line: i };
+      while (stack[stack.length - 1].ind >= ind) stack.pop();
+      var node = { t: l.t, n: Number(l.n) || 0, cond: l.cond, line: i };
+      if (isLoop(l.t)) node.body = [];
+      stack[stack.length - 1].body.push(node);
+      if (node.body) stack.push({ ind: ind, body: node.body });
+      prevHeader = !!node.body; prevInd = ind;
+    }
+    if (prevHeader) return { error: "Цикл в останньому рядку порожній: додай команди всередину", line: lines.length - 1 };
+    return { tree: root };
+  }
+
+  /** Виконує програму. Повертає, де опинився робот, скільки кристалів зібрано, чи була помилка, і покроковий слід. */
+  function run(world, lines, maxSteps) {
+    var p = parse(lines);
+    var s = { x: world.robot[0], y: world.robot[1], d: world.robot[2], got: 0, steps: 0, bumps: 0, error: p.error || null, errLine: p.error ? p.line : null, trace: [] };
+    var gems = {};
+    (world.gems || []).forEach(function (g) { gems[g[0] + "," + g[1]] = true; });
+    var total = Object.keys(gems).length;
+    var max = maxSteps || 400;
+    function inside(x, y) { return x >= 0 && y >= 0 && x < world.w && y < world.h; }
+    function left() { return Object.keys(gems).length; }
+    function cond(c) {
+      var ax = s.x + D[s.d][0], ay = s.y + D[s.d][1], tile = inside(ax, ay);
+      var here = !!gems[s.x + "," + s.y], ahead = tile && !!gems[ax + "," + ay];
+      switch (c) {
+        case "gems": return left() > 0;
+        case "nogems": return left() === 0;
+        case "at": return here;
+        case "notat": return !here;
+        case "gemahead": return ahead;
+        case "nogemahead": return !ahead;
+        case "tile": return tile;
+        case "wall": return !tile;
+      }
+      return false;
+    }
+    function step(node) {
+      if (s.error) return;
+      if (++s.steps > max) { s.error = "Робот зробив забагато кроків: схоже, цикл ніколи не зупиниться"; s.errLine = node.line; return; }
+      if (node.t === "F") {
+        var nx = s.x + D[s.d][0], ny = s.y + D[s.d][1];
+        if (inside(nx, ny)) { s.x = nx; s.y = ny; s.trace.push({ x: s.x, y: s.y, d: s.d, ev: "move", line: node.line }); }
+        else { s.bumps++; s.trace.push({ x: s.x, y: s.y, d: s.d, ev: "bump", line: node.line }); }
+      } else if (node.t === "L" || node.t === "R") {
+        s.d = (s.d + (node.t === "R" ? 1 : 3)) % 4;
+        s.trace.push({ x: s.x, y: s.y, d: s.d, ev: "turn", line: node.line });
+      } else if (node.t === "C") {
+        var k = s.x + "," + s.y;
+        if (gems[k]) { delete gems[k]; s.got++; s.trace.push({ x: s.x, y: s.y, d: s.d, ev: "take", line: node.line }); }
+        else { s.error = "Робот намагався взяти кристал там, де його немає"; s.errLine = node.line; s.trace.push({ x: s.x, y: s.y, d: s.d, ev: "error", line: node.line }); }
+      }
+    }
+    function exec(list) {
+      for (var i = 0; i < list.length && !s.error; i++) {
+        var node = list[i];
+        if (node.t === "rep") { for (var k = 0; k < node.n && !s.error; k++) exec(node.body); }
+        else if (node.t === "while") {
+          while (!s.error && cond(node.cond)) {
+            exec(node.body);
+            if (++s.steps > max && !s.error) { s.error = "Робот зробив забагато кроків: схоже, цикл ніколи не зупиниться"; s.errLine = node.line; }
+          }
+        } else step(node);
+      }
+    }
+    if (p.tree) exec(p.tree);
+    return { x: s.x, y: s.y, d: s.d, got: s.got, total: total, left: left(), error: s.error, errLine: s.errLine,
+             steps: s.steps, bumps: s.bumps, trace: s.trace, ok: !s.error && left() === 0 && total > 0 };
+  }
+
+  /** Стан поля без запуску: для питань «правда чи хиба». */
+  function check(world, c) {
+    var x = world.robot[0], y = world.robot[1], d = world.robot[2];
+    var has = function (a, b) { return (world.gems || []).some(function (g) { return g[0] === a && g[1] === b; }); };
+    var ax = x + D[d][0], ay = y + D[d][1];
+    var tile = ax >= 0 && ay >= 0 && ax < world.w && ay < world.h;
+    var here = has(x, y), ahead = tile && has(ax, ay), n = (world.gems || []).length;
+    return { gems: n > 0, nogems: n === 0, at: here, notat: !here, gemahead: ahead, nogemahead: !ahead, tile: tile, wall: !tile }[c];
+  }
+
+  return { D: D, DIR_NAMES: DIR_NAMES, CMD: CMD, COND: COND, times: times, lineText: lineText, isLoop: isLoop,
+           parse: parse, run: run, check: check };
+})();
+
+</script>
+<script>
+"use strict";
+const CFG = Object.assign({SCRIPT_URL: "", CLASSES: []}, window.CONFIG || {});
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const norm = s => String(s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+const LS = "robot6:";
+
+/* ================= Сервер ================= */
+async function api(params){
+  const r = await fetch(CFG.SCRIPT_URL + "?" + new URLSearchParams(params), {redirect: "follow"});
+  return r.json();
+}
+async function apiPost(body){
+  const r = await fetch(CFG.SCRIPT_URL, {method: "POST", redirect: "follow",
+    headers: {"Content-Type": "text/plain;charset=utf-8"}, body: JSON.stringify(body)});
+  return r.json();
+}
+
+/* ================= Старт ================= */
+let S = null, T = null, cur = -1, timerId = null, offset = 0;
+const key = () => LS + norm(S.name) + "|" + norm(S.cls);
+const save = () => { try { localStorage.setItem(key(), JSON.stringify(S)); } catch (e) {} };
+const A = k => (S.a[k] ??= {});
+function showMsg(el, text, kind){ el.textContent = text; el.className = "msg" + (kind ? " " + kind : ""); el.classList.remove("hidden"); }
+
+$("#cls-slot").outerHTML = CFG.CLASSES.length
+  ? `<select id="in-cls" class="field" aria-label="Клас" style="max-width:180px"><option value="">обери клас</option>${CFG.CLASSES.map(c => `<option>${esc(c)}</option>`).join("")}</select>`
+  : `<input id="in-cls" class="field" autocomplete="off" aria-label="Клас" placeholder="наприклад, 6" style="max-width:180px">`;
+if (!CFG.SCRIPT_URL) {
+  showMsg($("#start-msg"), "Сторінку ще не під’єднано до Google Таблиці. Учителю: вставте посилання на Apps Script у config.js.", "bad");
+  $("#btn-start").disabled = true;
+}
+
+$("#btn-start").onclick = async () => {
+  const name = $("#in-name").value.trim().replace(/\s+/g, " ");
+  const cls = $("#in-cls").value.trim().toUpperCase().replace(/\s+/g, "").replace(/[—–]/g, "-");
+  const msg = $("#start-msg");
+  if (name.split(" ").length < 2) return showMsg(msg, "Напиши ім’я та прізвище, наприклад «Олена Коваль».", "bad");
+  if (!cls) return showMsg(msg, "Обери свій клас.", "bad");
+  msg.classList.add("hidden");
+  const btn = $("#btn-start"); btn.disabled = true; btn.textContent = "Завантажую завдання…";
+  try {
+    const r = await api({action: "start", name, cls});
+    if (r.error) throw new Error(r.error);
+    offset = r.now - Date.now();
+    let saved = null; try { saved = JSON.parse(localStorage.getItem(LS + norm(name) + "|" + norm(cls)) || "null"); } catch (e) {}
+    S = saved && saved.variant === r.variant ? saved : {name, cls, variant: r.variant, leaves: 0, a: {}, submitted: false};
+    S.started = r.started; S.duration = r.durationMin;
+    T = r.task;
+    if (r.submitted || S.submitted) { S.submitted = true; save(); return showDone(); }
+    save(); enterWork();
+  } catch (e) {
+    showMsg(msg, "Не вдалося завантажити завдання. Перевір інтернет і натисни ще раз.", "bad");
+    btn.disabled = false; btn.textContent = "Почати роботу";
+  }
+};
+$("#in-name").addEventListener("keydown", e => { if (e.key === "Enter") $("#btn-start").click(); });
+
+function enterWork(){
+  $("#scr-start").classList.add("hidden"); $("#scr-work").classList.remove("hidden");
+  $("#who").textContent = S.name; $("#who-cls").textContent = S.cls + " клас";
+  cur = S.seenMemo ? 0 : -1;
+  render(); tick(); timerId = setInterval(tick, 1000);
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden && S && T && !S.submitted) { S.leaves++; save(); } });
+function tick(){
+  const left = Math.max(0, S.started + S.duration * 60000 - (Date.now() + offset));
+  const m = Math.floor(left / 60000), s = Math.floor(left / 1000) % 60;
+  const c = $("#clock");
+  c.firstChild.nodeValue = String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  c.classList.toggle("low", left < 5 * 60000);
+  if (left <= 0 && !S.submitted) submit(true);
+}
+
+/* ================= Поле й програма ================= */
+const CELL = 46;
+const DIR_ARROW = ["→", "↓", "←", "↑"];
+function board(id, w, opts = {}){
+  const W = w.w * CELL, H = w.h * CELL;
+  const gems = opts.gems || w.gems || [];
+  let s = `<div class="board" ${opts.label ? `aria-label="${esc(opts.label)}"` : ""}><svg id="${id}" viewBox="-2 -2 ${W + 4} ${H + 4}" width="${W + 4}" height="${H + 4}" role="img" aria-label="Поле ${w.w} на ${w.h} клітинок">`;
+  for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) {
+    const sel = opts.sel && opts.sel[0] === x && opts.sel[1] === y;
+    s += `<rect class="cell${opts.pick ? " pick" : ""}${sel ? " sel" : ""}" data-x="${x}" data-y="${y}" x="${x * CELL}" y="${y * CELL}" width="${CELL}" height="${CELL}" rx="4"${opts.pick ? ` tabindex="0" role="button" aria-label="Клітинка: ${x + 1}-й стовпець, ${y + 1}-й рядок"` : ""}/>`;
+  }
+  gems.forEach(g => {
+    const cx = g[0] * CELL + CELL / 2, cy = g[1] * CELL + CELL / 2, r = 12;
+    s += `<path class="gem" id="${id}-g-${g[0]}-${g[1]}" d="M${cx} ${cy - r}L${cx + r * .8} ${cy - r * .25}L${cx} ${cy + r}L${cx - r * .8} ${cy - r * .25}Z"/>`;
+  });
+  s += botSvg(id + "-bot", w.robot[0], w.robot[1], w.robot[2], opts.ghost);
+  return s + `</svg></div>`;
+}
+function botTransform(x, y, d){ return `translate(${x * CELL + CELL / 2} ${y * CELL + CELL / 2}) rotate(${d * 90})`; }
+function botSvg(id, x, y, d, ghost){
+  return `<g class="bot${ghost ? " ghost" : ""}" id="${id}" transform="${botTransform(x, y, d)}"><circle r="16"/><path d="M15 0L4 -8L4 8Z"/></g>`;
+}
+function lineHtml(l, blank){
+  const txt = l.t === "while" && blank ? `поки <span class="blank${blank === "?" ? "" : " filled"}">${blank}</span>:` : esc(ROBOT.lineText(l));
+  return `<span class="${ROBOT.isLoop(l.t) ? "loop" : "cmd"}">${txt}</span>`;
+}
+function prog(lines, opts = {}){
+  return `<ol class="prog${opts.pick ? " pickable" : ""}" ${opts.id ? `id="${opts.id}"` : ""}>${lines.map((l, k) =>
+    `<li data-k="${k}" ${opts.pick ? `role="button" tabindex="0" aria-pressed="${opts.sel === k}"` : ""}>${'<span class="ind"></span>'.repeat(l.ind)}${lineHtml(l, opts.blank)}</li>`).join("")}</ol>`;
+}
+function bindPick(svgId, onPick){
+  $$(`#${svgId} .cell.pick`).forEach(c => {
+    const go = () => onPick(+c.dataset.x, +c.dataset.y);
+    c.addEventListener("click", go);
+    c.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+  });
+}
+function dirPicker(name, sel){
+  const order = [3, 0, 1, 2];
+  return `<div class="dirs chips" role="radiogroup" aria-label="Куди дивиться робот">${order.map(d =>
+    `<label class="chip"><input type="radio" name="${name}" value="${d}" ${sel === d ? "checked" : ""}><span><b>${DIR_ARROW[d]}</b> ${ROBOT.DIR_NAMES[d]}</span></label>`).join("")}</div>`;
+}
+function chipsHtml(name, opts, sel){
+  return `<div class="chips">${opts.map((o, i) => `<label class="chip"><input type="radio" name="${name}" value="${i}" ${sel === i ? "checked" : ""}><span style="font-family:var(--f-body)">${esc(o)}</span></label>`).join("")}</div>`;
+}
+function bindRadio(name, fn){ $$(`input[name="${name}"]`).forEach(inp => inp.addEventListener("change", () => { fn(+inp.value); save(); refreshToc(); })); }
+
+/* Анімація: робот проходить слід виконання; рядок програми підсвічується */
+function animate(svgId, world, res, listSel, done){
+  const bot = $(`#${svgId}-bot`);
+  (world.gems || []).forEach(g => { const e = $(`#${svgId}-g-${g[0]}-${g[1]}`); e && e.classList.remove("gone"); });
+  bot.classList.remove("err");
+  bot.setAttribute("transform", botTransform(world.robot[0], world.robot[1], world.robot[2]));
+  const items = listSel ? $$(listSel) : [];
+  let i = 0;
+  const stepMs = Math.max(120, Math.min(380, 9000 / Math.max(1, res.trace.length)));
+  const id = setInterval(() => {
+    items.forEach(li => li.classList.remove("now"));
+    if (i >= res.trace.length) {
+      clearInterval(id);
+      if (res.error && res.errLine != null && items[res.errLine]) items[res.errLine].classList.add("bad");
+      if (res.error) bot.classList.add("err");
+      return done && done();
+    }
+    const e = res.trace[i++];
+    bot.setAttribute("transform", botTransform(e.x, e.y, e.d));
+    if (e.ev === "take") { const g = $(`#${svgId}-g-${e.x}-${e.y}`); g && g.classList.add("gone"); }
+    if (items[e.line]) items[e.line].classList.add("now");
+  }, stepMs);
+  return () => clearInterval(id);
+}
+
+/* ================= Завдання ================= */
+const TASKS = () => T.meta;
+function isDone(id){
+  const a = S.a[id] || {};
+  switch (id) {
+    case "t1": case "t9": return !!a.cell && a.dir != null;
+    case "t2": return !!a.touched;
+    case "t3": return a.n != null && a.n !== "" && a.opt != null;
+    case "t4": return a.line != null && a.opt != null;
+    case "t5": return (a.tf || []).filter(x => x != null).length === T.t5.conds.length && a.count != null && a.count !== "";
+    case "t6": return (a.o || []).filter(x => x != null).length === T.t6.qs.length;
+    case "t7": return !!a.touched;
+    case "t8": case "t14": case "t15": return (a.lines || []).length > 0;
+    case "t11": return (a.nums || []).filter(x => x !== "" && x != null).length === T.t11.ask.length;
+    case "t12": return (a.o || []).filter(x => x != null).length === T.t12.worlds.length;
+    case "t13": return a.what != null && a.fix != null;
+    case "t10": return a.opt != null && !!(a.why || "").trim();
+  }
+  return false;
+}
+function renderToc(){
+  const memo = `<li class="memo"><button data-i="-1" aria-current="${cur === -1}"><span class="n">?</span><span>Пам’ятка</span><span class="ok"></span></button></li>`;
+  const firstExtra = TASKS().findIndex(t => t.extra);
+  $("#toc").innerHTML = memo + TASKS().map((t, i) =>
+    (i === firstExtra ? `<li class="sep" aria-hidden="true">Додатково</li>` : "") +
+    `<li class="${isDone(t.id) ? "done" : ""}"><button data-i="${i}" aria-current="${i === cur}">
+      <span class="n">${i + 1}</span><span>${esc(t.title)}${t.star ? ' <span class="star">★</span>' : ""}</span><span class="ok" aria-label="виконано">✓</span></button></li>`).join("");
+  $("#toc").querySelectorAll("button").forEach(b => b.onclick = () => go(+b.dataset.i));
+}
+const refreshToc = () => $("#toc").querySelectorAll("li:not(.memo):not(.sep)").forEach((li, i) => li.classList.toggle("done", isDone(TASKS()[i].id)));
+let stopAnim = null;
+function go(i){ if (stopAnim) { stopAnim(); stopAnim = null; } cur = i; render(); window.scrollTo({top: 0}); $("#page").focus({preventScroll: true}); tocToCurrent(); }
+/* Прокрутити лише сам список завдань до поточного — не всю сторінку */
+function tocToCurrent(){
+  const toc = $("#toc"), on = $("#toc [aria-current=true]");
+  if (!toc || !on) return;
+  const li = on.closest("li");
+  if (toc.scrollWidth > toc.clientWidth) toc.scrollLeft = li.offsetLeft - (toc.clientWidth - li.offsetWidth) / 2;
+  if (toc.scrollHeight > toc.clientHeight) toc.scrollTop = li.offsetTop - (toc.clientHeight - li.offsetHeight) / 2;
+}
+function render(){
+  const keepY = window.scrollY, toc = $("#toc"), keepL = toc.scrollLeft, keepT = toc.scrollTop;
+  renderToc();
+  toc.scrollLeft = keepL; toc.scrollTop = keepT;
+  if (cur === -1) {
+    $("#page").innerHTML = MEMO();
+    S.seenMemo = true; save();
+  } else {
+    const t = TASKS()[cur];
+    const note = t.extra && !TASKS()[cur - 1].extra ? `<div class="extra-note"><b>Далі — додаткові завдання.</b> Основну частину ти пройшов. Ці завдання для тих, хто має час, тож не поспішай. Перш ніж іти далі, можеш перевірити основні завдання в списку.</div>` : "";
+    $("#page").innerHTML = `<div class="margin"><big>${cur + 1}</big>${t.extra ? "<small>дод.</small>" : ""}</div>` + note + VIEW[t.id]() + hintBox(t.id);
+    BIND[t.id](); bindHint(t.id);
+  }
+  $("#page").tabIndex = -1;
+  $("#btn-prev").style.visibility = cur > -1 ? "visible" : "hidden";
+  $("#btn-next").style.visibility = cur < TASKS().length - 1 ? "visible" : "hidden";
+  $("#btn-next").textContent = cur === -1 ? "До першого завдання" : "Далі";
+  window.scrollTo(0, keepY);   // перемальовування не має зсувати екран
+}
+$("#btn-prev").onclick = () => go(cur - 1);
+$("#btn-next").onclick = () => go(cur + 1);
+
+/* підказки: учитель бачить, хто їх брав; ціна — HINT_COST у Code.gs */
+const H = () => (S.a.hints ??= {});
+function hintBox(id){
+  if (!T.hints || !T.hints[id]) return "";
+  if (H()[id]) return `<div class="hintbox"><div class="tip"><b>Підказка.</b> ${esc(T.hints[id])}</div></div>`;
+  return `<div class="hintbox"><div class="ask" id="hint-ask"><span>Застряг?</span><button class="btn sm line" id="hint-open">Підказка</button></div></div>`;
+}
+function bindHint(id){
+  const b = $("#hint-open"); if (!b) return;
+  b.onclick = () => {
+    $("#hint-ask").innerHTML = `<span>Учитель побачить, що ти брав підказку. Показати?</span><button class="btn sm" id="hint-yes">Показати підказку</button><button class="btn sm line" id="hint-no">Спробую сам</button>`;
+    $("#hint-yes").onclick = () => { H()[id] = true; save(); render(); };
+    $("#hint-no").onclick = () => render();
+    $("#hint-yes").focus({preventScroll: true});
+  };
+}
+
+function MEMO(){
+  const ex = {w: 4, h: 2, robot: [1, 1, 0], gems: [[3, 1]]};
+  const C = ROBOT.COND;
+  return `<div class="margin"><big>?</big></div><h2>Пам’ятка</h2>
+  <p class="lead">Робот стоїть у клітинці. Жовта стрілка показує, куди він дивиться. Фіолетові ромби — кристали.</p>
+  ${board("memo", ex)}
+  <table class="memo-table">
+    <tr><td class="cmd">крок уперед</td><td>на одну клітинку туди, куди дивиться робот. Якщо попереду край поля, робот лишається на місці.</td></tr>
+    <tr><td class="cmd">поворот ліворуч<br>поворот праворуч</td><td>робот повертається на місці. Ліво й право — <b>для робота</b>, а не для тебе.</td></tr>
+    <tr><td class="cmd">взяти кристал</td><td>робот бере кристал у своїй клітинці. Якщо там кристала немає — помилка, програма зупиняється.</td></tr>
+    <tr><td class="loop">повторити 3 рази:</td><td>команди, зсунуті під циклом, виконуються 3 рази.</td></tr>
+    <tr><td class="loop">поки умова:</td><td>команди, зсунуті під циклом, повторюються, <b>доки умова правдива</b>. Умову перевіряють перед кожним повторенням.</td></tr>
+  </table>
+  <h3>Умови</h3>
+  <table class="memo-table">
+    <tr><td class="loop">${C.gems} / ${C.nogems}</td><td>на полі ще лишилися кристали / уже не лишилося жодного</td></tr>
+    <tr><td class="loop">${C.at} / ${C.notat}</td><td>робот стоїть на кристалі / стоїть на порожній клітинці</td></tr>
+    <tr><td class="loop">${C.gemahead} / ${C.nogemahead}</td><td>у сусідній клітинці, куди дивиться робот, є кристал / немає</td></tr>
+    <tr><td class="loop">${C.tile} / ${C.wall}</td><td>робот може зробити крок / попереду край поля</td></tr>
+  </table>
+  <p>У курсі це були <code>move forward</code>, <code>turn left</code>, <code>collect gem</code>, <code>repeat</code>, <code>while</code>, <code>gems remain</code>, <code>not at gem</code>, <code>tile ahead</code> тощо.</p>
+  <p class="hint">Пам’ятка доступна весь час: кнопка «?» у списку завдань.</p>`;
+}
+
+const VIEW = {
+  t1(){ const t = T.t1, a = A("t1");
+    return `<h2>Куди приїде робот?</h2>
+    <p class="lead">Не поспішай: виконай програму подумки. Потім натисни на клітинку, де робот зупиниться, і вибери, куди він дивитиметься.</p>
+    <div class="boards">${board("b1", t.world, {pick: true, sel: a.cell})}${prog(t.lines)}</div>
+    <h3>Куди дивиться робот наприкінці?</h3>${dirPicker("t1d", a.dir)}`; },
+  t2(){ const t = T.t2, a = A("t2");
+    a.items ??= t.pieces.map((p, k) => ({k, cut: false}));
+    return `<h2>Впорядкуй команди</h2>
+    <p class="lead">Команди перемішалися. Розстав їх кнопками ↑ ↓ так, щоб робот зібрав обидва кристали. Одна команда зайва: познач її кнопкою «Зайва».</p>
+    ${board("b2", t.world)}
+    <ul class="strips" id="strips">${a.items.map((it, pos) => `<li class="${it.cut ? "cut" : ""}" data-p="${pos}">
+      <button data-a="up" aria-label="Вище">↑</button><button data-a="down" aria-label="Нижче">↓</button>
+      <span class="t">${lineHtml(t.pieces[it.k])}</span>
+      <button class="cutb" data-a="cut">${it.cut ? "Повернути" : "Зайва"}</button></li>`).join("")}</ul>
+    <p class="hint">Тут запускати програму не можна: перевір її подумки на полі.</p>`; },
+  t3(){ const t = T.t3, a = A("t3");
+    const L = ["А", "Б", "В", "Г"];
+    return `<h2>Запиши коротше</h2>
+    <p class="lead">Ця програма працює, але вона задовга. Запиши її коротше за допомогою циклу.</p>
+    <div class="boards">${board("b3", t.world)}${prog(t.lines)}</div>
+    <h3>Скільки разів повторити?</h3>
+    <p><span class="loop" style="color:var(--loop);font-weight:700">повторити</span> <input id="t3n" class="num-input" inputmode="numeric" maxlength="2" value="${esc(a.n ?? "")}" aria-label="Скільки разів"> <span style="color:var(--loop);font-weight:700">рази:</span></p>
+    <h3>Що буде всередині циклу?</h3>
+    ${t.options.map((o, i) => `<label class="choice ${a.opt === i ? "on" : ""}"><input type="radio" name="t3o" value="${i}" ${a.opt === i ? "checked" : ""}><span><b>${L[i]}.</b> ${o.map(x => `<span style="color:var(--cmd);font-weight:600">${esc(x)}</span>`).join(", ")}</span></label>`).join("")}`; },
+  t4(){ const t = T.t4, a = A("t4");
+    return `<h2>Знайди помилку</h2>
+    <p class="lead">Ця програма мала зібрати всі три кристали, але щось пішло не так.</p>
+    <div class="vs"><span>Що сталося</span><b>${esc(t.happened)}</b></div>
+    <div class="boards">${board("b4", t.world)}<div><h3 style="margin-top:6px">Натисни на рядок з помилкою</h3>${prog(t.lines, {pick: true, sel: a.line, id: "p4"})}</div></div>
+    <h3>На що замінити цей рядок?</h3>${chipsHtml("t4o", t.options, a.opt)}`; },
+  t5(){ const t = T.t5, a = A("t5"); a.tf ??= [];
+    return `<h2>Правда чи ні?</h2>
+    <p class="lead">Подивись на поле. Для кожної умови вибери, правдива вона зараз чи ні.</p>
+    ${board("b5", t.world)}
+    <div class="tf">${t.conds.map((c, k) => `<span class="st" style="color:var(--loop)">${esc(c)}</span>
+      <div class="chips" role="radiogroup" aria-label="${esc(c)}">${["правда", "неправда"].map((o, j) =>
+        `<label class="chip"><input type="radio" name="t5q${k}" value="${j}" ${a.tf[k] === (j === 0) ? "checked" : ""}><span style="font-family:var(--f-body)">${o}</span></label>`).join("")}</div>`).join("")}</div>
+    <div class="qblock"><h3>Скільки разів робот зробить «крок уперед»?</h3>
+      <div class="boards">${board("b5b", t.world2)}${prog(t.lines2)}</div>
+      <p>Кроків: <input id="t5n" class="num-input" inputmode="numeric" maxlength="2" value="${esc(a.count ?? "")}" aria-label="Скільки кроків"></p></div>`; },
+  t6(){ const t = T.t6, a = A("t6"); a.o ??= [];
+    return `<h2>Вибери умову</h2>
+    <p class="lead">У кожній програмі пропущено умову циклу «поки». Вибери умову, з якою програма спрацює.</p>
+    ${t.qs.map((q, k) => `<div class="qblock"><h3>${k + 1}) ${esc(q.goal)}</h3>
+      <div class="boards">${board("b6" + k, q.world)}${prog(q.lines, {blank: a.o[k] != null ? esc(q.options[a.o[k]]) : "?"})}</div>
+      ${chipsHtml("t6q" + k, q.options, a.o[k])}</div>`).join("")}`; },
+  t7(){ const t = T.t7, a = A("t7");
+    a.items ??= t.pieces.map((p, k) => ({k, ind: 0}));
+    return `<h2>До, у чи після циклу?</h2>
+    <p class="lead">${esc(t.goal)} Розстав рядки кнопками ↑ ↓, а кнопками ← → зсунь усередину циклу ті, що мають повторюватися.</p>
+    ${board("b7", t.world)}
+    <ul class="strips" id="strips7">${a.items.map((it, pos) => `<li data-p="${pos}">
+      <button data-a="up" aria-label="Вище">↑</button><button data-a="down" aria-label="Нижче">↓</button>
+      <span class="t">${'<span class="gap"></span>'.repeat(it.ind)}${lineHtml(t.pieces[it.k])}</span>
+      <button data-a="left" aria-label="Зсунути ліворуч, з циклу">←</button><button data-a="right" aria-label="Зсунути праворуч, у цикл">→</button></li>`).join("")}</ul>
+    <p class="hint">Тут запускати програму не можна: перевір її подумки.</p>`; },
+  t8(){ return `<h2>Склади програму</h2>
+    <p class="lead">Склади програму, щоб робот зібрав усі кристали. У програмі може бути не більше <b>${T.t8.maxLines} рядків</b>, тож без циклу не обійтися.</p>` + edView("t8"); },
+  t11(){ const t = T.t11, a = A("t11"); a.nums ??= [];
+    return `<h2>Скільки разів?</h2>
+    <p class="lead">Поля тут немає: воно велике, робот ні в що не впирається. Порахуй, скільки разів робот виконає кожну команду, коли пройде всю програму.</p>
+    ${prog(t.lines)}
+    <div class="nums">${t.ask.map((c, k) => `<span class="cmd">${esc(c)}</span><span><input class="num-input" data-k="${k}" inputmode="numeric" maxlength="2" value="${esc(a.nums[k] ?? "")}" aria-label="Скільки разів: ${esc(c)}"> раз(и)</span>`).join("")}</div>`; },
+  t12(){ const t = T.t12, a = A("t12"); a.o ??= [];
+    return `<h2>Одна програма — три поля</h2>
+    <p class="lead">Ту саму програму запустили на трьох різних полях. Що станеться на кожному?</p>
+    ${prog(t.lines)}
+    ${t.worlds.map((w, k) => `<div class="qblock"><h3>Поле ${"АБВ"[k]}</h3>${board("b12" + k, w)}${chipsHtml("t12q" + k, t.options, a.o[k])}</div>`).join("")}`; },
+  t13(){ const t = T.t13, a = A("t13");
+    return `<h2>Чому робот не зупиняється?</h2>
+    <p class="lead">Ця програма мала зібрати всі кристали ${esc(t.where)}. Але щось не так.</p>
+    <div class="boards">${board("b13", t.world)}${prog(t.lines)}</div>
+    <div class="qblock"><h3>Що відбувається, коли запустити цю програму?</h3>${chipsHtml("t13w", t.whatOptions, a.what)}</div>
+    <div class="qblock"><h3>Як виправити програму?</h3>${t.fixOptions.map((o, i) => `<label class="choice ${a.fix === i ? "on" : ""}"><input type="radio" name="t13f" value="${i}" ${a.fix === i ? "checked" : ""}><span>${esc(o)}</span></label>`).join("")}</div>`; },
+  t14(){ return `<h2>Туди й назад</h2>
+    <p class="lead">Робот має доїхати до кінця коридору, взяти там кристал і <b>повернутися на старт</b>. Програма одна, а коридори різної довжини: вона має спрацювати на <b>обох</b> полях. Не більше ${T.t14.maxLines} рядків.</p>` + edView("t14"); },
+  t15(){ return `<h2>Обійди поле <span class="star">★</span></h2>
+    <p class="lead">Кристали лежать по краю всього поля. Склади програму, щоб робот обійшов поле й зібрав усі кристали. Не більше <b>${T.t15.maxLines} рядків</b>: тут знадобиться цикл у циклі.</p>` + edView("t15"); },
+  t9(){ const t = T.t9, a = A("t9");
+    return `<h2>Цикл у циклі <span class="star">★</span></h2>
+    <p class="lead">Усередині одного циклу є інший. Виконай програму подумки, натисни на клітинку, де робот зупиниться, і вибери, куди він дивитиметься.</p>
+    <div class="boards">${board("b9", t.world, {pick: true, sel: a.cell})}${prog(t.lines)}</div>
+    <h3>Куди дивиться робот наприкінці?</h3>${dirPicker("t9d", a.dir)}`; },
+  t10(){ const t = T.t10, a = A("t10");
+    const corr = {w: t.n + 1, h: 1, robot: [0, 0, 0], gems: []};
+    return `<h2>Чия програма краща?</h2>
+    <p class="lead">Леся і Петро написали програми, щоб робот доїхав коридором до стіни. У коридорі з ${t.n + 1} клітинок обидві програми спрацювали.</p>
+    ${board("b10", corr)}
+    <div class="pair"><div><h4>Програма Лесі</h4>${prog(t.progA)}</div><div><h4>Програма Петра</h4>${prog(t.progB)}</div></div>
+    <h3>Чия програма доведе робота до стіни в <u>будь-якому</u> коридорі, навіть дуже довгому?</h3>
+    ${t.options.map((o, i) => `<label class="choice ${a.opt === i ? "on" : ""}"><input type="radio" name="t10o" value="${i}" ${a.opt === i ? "checked" : ""}><span>${esc(o)}</span></label>`).join("")}
+    <label class="q" for="t10-why">Поясни своїми словами, чому.</label>
+    <textarea id="t10-why" class="box" rows="3" placeholder="Бо…">${esc(a.why)}</textarea>`; },
+};
+
+function edText(id, l, k){
+  if (l.t === "rep") return `<span class="loop">повторити <select data-k="${k}" data-f="n" aria-label="Скільки разів">${[2, 3, 4, 5, 6].map(n => `<option ${l.n === n ? "selected" : ""}>${n}</option>`).join("")}</select> ${ROBOT.times(l.n)}:</span>`;
+  if (l.t === "while") return `<span class="loop">поки <select data-k="${k}" data-f="cond" aria-label="Умова"><option value="">умова…</option>${T[id].conds.map(([v, n]) => `<option value="${v}" ${l.cond === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>:</span>`;
+  return lineHtml(l);
+}
+/* Редактор програми (завдання, де учень сам складає програму) */
+const worldsOf = id => T[id].worlds || [T[id].world];
+function edView(id){
+  const t = T[id], a = A(id); a.lines ??= []; a.runs ??= 0;
+  const left = t.maxRuns - a.runs, full = a.lines.length >= t.maxLines, W = worldsOf(id);
+  return `<div class="boards">${W.map((w, i) => (W.length > 1 ? `<div><h4 style="margin:6px 0 0">Поле ${"АБВ"[i]}</h4>` : "<div>") + board(`b-${id}-${i}`, w) + "</div>").join("")}</div>
+    <div class="palette" id="pal-${id}">${["F", "L", "R", "C"].map(c => `<button data-add="${c}" ${full ? "disabled" : ""}>+ ${ROBOT.CMD[c]}</button>`).join("")}
+      <button class="lp" data-add="rep" ${full ? "disabled" : ""}>+ повторити … разів</button><button class="lp" data-add="while" ${full ? "disabled" : ""}>+ поки …</button></div>
+    <ol class="edl" id="edl-${id}">${a.lines.length ? a.lines.map((l, k) => `<li data-k="${k}">
+      <span class="t">${'<span class="gap" style="display:inline-block;width:28px"></span>'.repeat(l.ind)}${edText(id, l, k)}</span>
+      <button data-a="up" aria-label="Вище">↑</button><button data-a="down" aria-label="Нижче">↓</button>
+      <button data-a="left" aria-label="Зсунути ліворуч">←</button><button data-a="right" aria-label="Зсунути праворуч">→</button>
+      <button data-a="del" aria-label="Видалити">✕</button></li>`).join("") : `<li class="empty" style="border:0;background:none">Натискай кнопки вище, щоб додати рядки. Кнопкою → рядок зсувається всередину циклу.</li>`}</ol>
+    <div class="runbar"><button class="btn sm" id="run-${id}" ${left <= 0 || !a.lines.length ? "disabled" : ""}>Запустити робота</button>
+      <span class="left">Запусків лишилося: ${Math.max(0, left)} з ${t.maxRuns}</span></div>
+    <div id="msg-${id}" class="msg ${a.last ? "" : "hidden"}">${esc(a.last || "").replace(/\n/g, "<br>")}</div>
+    <p class="hint">Перевіряється програма, яка буде тут у момент здачі, навіть якщо запуски закінчилися.</p>`;
+}
+function runMsg(id, res){
+  const one = r => r.ok ? `усі кристали зібрано (${r.got} з ${r.total})` : `зібрано ${r.got} з ${r.total}` + (r.error ? `. ${r.error}${r.errLine != null ? ` (рядок ${r.errLine + 1})` : ""}` : "");
+  if (id !== "t14") { const r = res[0]; return r.ok ? `Усі кристали зібрано (${r.got} з ${r.total}).` : one(r).replace(/^з/, "З") + "."; }
+  return res.map((r, i) => { const w = T.t14.worlds[i], home = r.ok && r.x === w.robot[0] && r.y === w.robot[1];
+    return `Поле ${"АБ"[i]}: ` + (home ? "кристал узято, робот повернувся на старт." : r.ok ? "кристал узято, але робот не повернувся на старт." : one(r) + "."); }).join("\n");
+}
+function edBind(id){
+  const a = A(id), t = T[id];
+  $$(`#pal-${id} button`).forEach(b => b.onclick = () => {
+    if (a.lines.length >= t.maxLines) return;
+    const prev = a.lines[a.lines.length - 1];
+    const l = {t: b.dataset.add, ind: prev ? prev.ind + (ROBOT.isLoop(prev.t) ? 1 : 0) : 0};
+    if (l.t === "rep") l.n = 3;
+    if (l.t === "while") l.cond = "";
+    a.lines.push(l); a.last = ""; save(); render();
+  });
+  $$(`#edl-${id} button`).forEach(b => b.onclick = () => {
+    const k = +b.closest("li").dataset.k, act = b.dataset.a, L = a.lines;
+    if (act === "up" && k > 0) [L[k - 1], L[k]] = [L[k], L[k - 1]];
+    if (act === "down" && k < L.length - 1) [L[k + 1], L[k]] = [L[k], L[k + 1]];
+    if (act === "left") L[k].ind = Math.max(0, L[k].ind - 1);
+    if (act === "right") L[k].ind = Math.min(3, L[k].ind + 1);
+    if (act === "del") L.splice(k, 1);
+    a.last = ""; save(); render();
+    const again = $(`#edl-${id} li[data-k="${act === "up" ? k - 1 : act === "down" ? k + 1 : k}"] button[data-a="${act}"]`); again && again.focus({preventScroll: true});
+  });
+  $$(`#edl-${id} select`).forEach(s => s.onchange = () => {
+    const l = a.lines[+s.dataset.k];
+    if (s.dataset.f === "n") l.n = +s.value; else l.cond = s.value;
+    a.last = ""; save(); render();
+  });
+  const run = $(`#run-${id}`);
+  run && (run.onclick = () => {
+    if (a.runs >= t.maxRuns) return;
+    a.runs++; save(); refreshToc();
+    const W = worldsOf(id), res = W.map(w => ROBOT.run(w, a.lines)), msg = runMsg(id, res);
+    $$(`#edl-${id} button, #pal-${id} button, #run-${id}`).forEach(x => x.disabled = true);
+    $(`#msg-${id}`).classList.add("hidden");
+    let pending = W.length; const stops = [];
+    const fin = () => { if (--pending) return; stopAnim = null; a.last = msg; save(); render(); };
+    W.forEach((w, i) => stops.push(animate(`b-${id}-${i}`, w, res[i], i === 0 ? `#edl-${id} li` : null, fin)));
+    stopAnim = () => stops.forEach(f => f());
+  });
+}
+
+function strips(sel, a, onAct){
+  $(sel).querySelectorAll("button").forEach(b => b.onclick = () => {
+    const p = +b.closest("li").dataset.p, act = b.dataset.a;
+    if (act === "up" && p > 0) [a.items[p - 1], a.items[p]] = [a.items[p], a.items[p - 1]];
+    if (act === "down" && p < a.items.length - 1) [a.items[p + 1], a.items[p]] = [a.items[p], a.items[p + 1]];
+    onAct && onAct(act, a.items[p]);
+    a.touched = true; save(); render();
+    const np = act === "up" ? Math.max(0, p - 1) : act === "down" ? Math.min(a.items.length - 1, p + 1) : p;
+    const again = $(`${sel} li[data-p="${np}"] button[data-a="${act}"]`); again && again.focus({preventScroll: true});
+  });
+}
+function numInput(sel, obj, field){
+  const el = $(sel); if (!el) return;
+  el.addEventListener("input", () => { el.value = el.value.replace(/\D/g, ""); obj[field] = el.value === "" ? "" : +el.value; save(); refreshToc(); });
+}
+function pickCell(svgId, task){
+  bindPick(svgId, (x, y) => { A(task).cell = [x, y]; save(); refreshToc();
+    $$(`#${svgId} .cell`).forEach(c => c.classList.toggle("sel", +c.dataset.x === x && +c.dataset.y === y)); });
+}
+
+const BIND = {
+  t1(){ pickCell("b1", "t1"); bindRadio("t1d", v => A("t1").dir = v); },
+  t2(){ strips("#strips", A("t2"), (act, it) => { if (act === "cut") it.cut = !it.cut; }); },
+  t3(){ const a = A("t3"); numInput("#t3n", a, "n");
+    bindRadio("t3o", v => { a.opt = v; $$("input[name=t3o]").forEach(x => x.closest(".choice").classList.toggle("on", x.checked)); }); },
+  t4(){ const a = A("t4");
+    $$("#p4 li").forEach(li => { const f = () => { a.line = +li.dataset.k; save(); refreshToc();
+      $$("#p4 li").forEach(x => x.setAttribute("aria-pressed", String(+x.dataset.k === a.line))); };
+      li.addEventListener("click", f); li.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); f(); } }); });
+    bindRadio("t4o", v => a.opt = v); },
+  t5(){ const a = A("t5");
+    T.t5.conds.forEach((c, k) => bindRadio("t5q" + k, v => a.tf[k] = v === 0));
+    numInput("#t5n", a, "count"); },
+  t6(){ const a = A("t6");
+    T.t6.qs.forEach((q, k) => bindRadio("t6q" + k, v => { a.o[k] = v; render(); })); },
+  t7(){ strips("#strips7", A("t7"), (act, it) => {
+    if (act === "right") it.ind = Math.min(2, it.ind + 1);
+    if (act === "left") it.ind = Math.max(0, it.ind - 1); }); },
+  t8(){ edBind("t8"); },
+  t11(){ const a = A("t11");
+    $$(".nums input").forEach(el => el.addEventListener("input", () => { el.value = el.value.replace(/\D/g, ""); a.nums[+el.dataset.k] = el.value === "" ? "" : +el.value; save(); refreshToc(); })); },
+  t12(){ const a = A("t12"); T.t12.worlds.forEach((w, k) => bindRadio("t12q" + k, v => a.o[k] = v)); },
+  t13(){ const a = A("t13"); bindRadio("t13w", v => a.what = v);
+    bindRadio("t13f", v => { a.fix = v; $$("input[name=t13f]").forEach(x => x.closest(".choice").classList.toggle("on", x.checked)); }); },
+  t14(){ edBind("t14"); },
+  t15(){ edBind("t15"); },
+  t9(){ pickCell("b9", "t9"); bindRadio("t9d", v => A("t9").dir = v); },
+  t10(){ const a = A("t10");
+    bindRadio("t10o", v => { a.opt = v; $$("input[name=t10o]").forEach(x => x.closest(".choice").classList.toggle("on", x.checked)); });
+    $("#t10-why").addEventListener("input", e => { a.why = e.target.value; save(); refreshToc(); }); },
+};
+
+/* ================= Здача ================= */
+// Браузер надсилає лише відповіді учня. Правильних відповідей на сторінці немає: їх порівнює сервер.
+async function submit(auto){
+  if (S.submitted) return;
+  if (!auto) {
+    const left = TASKS().filter(t => !t.extra && !isDone(t.id)).length;
+    const yes = await askConfirm((left ? `Не завершено основних завдань: ${left}. ` : "") + "Здати роботу? Після цього змінити відповіді вже не вийде.");
+    if (!yes || S.submitted) return;
+  }
+  clearInterval(timerId);
+  S.payload = {action: "submit", name: S.name, cls: S.cls, variant: S.variant, leaves: S.leaves, autoSubmit: !!auto, answers: S.a};
+  S.submitted = true; S.sent = false; save();
+  showDone();
+}
+$("#btn-submit").onclick = () => submit(false);
+/* Власне вікно підтвердження: стандартний confirm() блокують деякі браузери й вбудовані сторінки */
+function askConfirm(text){
+  return new Promise(res => {
+    const box = document.createElement("div");
+    box.className = "ask-wrap";
+    box.innerHTML = `<div class="ask-box" role="dialog" aria-modal="true" aria-labelledby="ask-t"><p id="ask-t">${esc(text)}</p>
+      <div class="ask-btns"><button class="btn sm line" data-v="0">Ще попрацюю</button><button class="btn sm" data-v="1">Здати роботу</button></div></div>`;
+    document.body.appendChild(box);
+    const done = v => { box.remove(); document.removeEventListener("keydown", esc_); res(v); };
+    const esc_ = e => { if (e.key === "Escape") done(false); };
+    document.addEventListener("keydown", esc_);
+    box.querySelectorAll("button").forEach(b => b.onclick = () => done(b.dataset.v === "1"));
+    box.addEventListener("click", e => { if (e.target === box) done(false); });
+    box.querySelector('[data-v="0"]').focus();
+  });
+}
+
+async function send(){
+  const msg = $("#done-msg");
+  try {
+    const r = await apiPost(S.payload);
+    if (r.error) throw new Error(r.error);
+    S.sent = true; S.reply = r; save(); showSent();
+  } catch (e) {
+    S.tries = (S.tries || 0) + 1;
+    const wait = Math.min(60, 5 * S.tries) + Math.floor(Math.random() * 5);
+    showMsg(msg, `Роботу ще не отримано (${String(e.message || e).slice(0, 120)}). Не закривай сторінку: спробую ще раз через ${wait} с.`, "bad");
+    setTimeout(send, wait * 1000);
+  }
+}
+function showSent(){
+  showMsg($("#done-msg"), "Роботу отримано. Нижче видно, які завдання вийшли.", "good");
+  const st = (S.reply || {}).status;
+  if (!st || !T) return;
+  const LBL = {ok: ["✓", "правильно"], part: ["½", "частково"], no: ["✗", "не вийшло"], skip: ["–", "не робив"]};
+  const row = (t, i) => { const k = st[t.id] === "no" && !isDone(t.id) ? "skip" : (st[t.id] || "skip");
+    return `<li class="res ${k}"><span class="ic" aria-hidden="true">${LBL[k][0]}</span><span class="nm">${i + 1}. ${esc(t.title)}</span><span class="lb">${LBL[k][1]}</span></li>`; };
+  const all = TASKS().map((t, i) => [t, i]);
+  const core = all.filter(([t]) => !t.extra);
+  const extra = all.some(([t]) => t.extra && isDone(t.id)) ? all.filter(([t]) => t.extra) : [];
+  $("#done-list").innerHTML = `<h3>Основні завдання</h3><ul class="reslist">${core.map(([t, i]) => row(t, i)).join("")}</ul>` +
+    (extra.length ? `<h3>Додаткові завдання</h3><ul class="reslist">${extra.map(([t, i]) => row(t, i)).join("")}</ul>` : "") +
+    `<p class="hint">«Частково» означає, що частину завдання ти зробив правильно. Завдання 9 учитель перевірить ще й за поясненням.</p>`;
+}
+function showDone(){
+  $("#scr-start").classList.add("hidden"); $("#scr-work").classList.add("hidden"); $("#scr-done").classList.remove("hidden");
+  $("#stamp").classList.add("in");
+  if (S.sent || !S.payload) { S.sent = true; save(); showSent(); }
+  else send();
+}
+</script>
+</body>
+</html>
